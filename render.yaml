@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: kahoot-hacked
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: frankfurt
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: 3000
+        generateValue: false

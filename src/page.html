@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kahoot – Giocatore</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #1a1a2e;
+      --surface: #16213e;
+      --card: #0f3460;
+      --card-hover: #1a4a80;
+      --accent: #e94560;
+      --text: #eaeaea;
+      --muted: #9aa0a6;
+      --green: #22c55e;
+      --grey: #9aa0a6;
+      --radius: 12px;
+      --gap: 12px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    /* ---- HEADER STATO ---- */
+    #status-bar {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+      text-align: center;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ---- SCHERMATE ---- */
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 480px;
+      flex-direction: column;
+      gap: var(--gap);
+    }
+    .screen.active { display: flex; }
+
+    /* ---- SCHERMATA JOIN ---- */
+    #screen-join {
+      justify-content: center;
+      align-items: center;
+      flex-grow: 1;
+    }
+
+    .join-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .join-box h1 {
+      text-align: center;
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+
+    .join-box label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .join-box input {
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 2px solid #334;
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 1.1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .join-box input:focus { border-color: var(--accent); }
+
+    #join-error {
+      color: #f87171;
+      font-size: 0.9rem;
+      text-align: center;
+      min-height: 20px;
+    }
+
+    /* ---- SCHERMATA ATTESA ---- */
+    #screen-wait {
+      justify-content: center;
+      align-items: center;
+      flex-grow: 1;
+    }
+
+    .wait-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 32px 24px;
+      text-align: center;
+      width: 100%;
+    }
+
+    .wait-box h2 {
+      font-size: 1.3rem;
+      margin-bottom: 10px;
+    }
+
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid #334;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin: 20px auto 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---- SCHERMATA DOMANDA ---- */
+    #screen-question {
+      flex-grow: 1;
+    }
+
+    #question-title {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    #choices-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+    }
+
+    .choice-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      cursor: pointer;
+      border: 3px solid transparent;
+      transition: background 0.15s, border-color 0.15s, opacity 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 64px;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .choice-card:active:not([data-disabled]) { background: var(--card-hover); }
+
+    .choice-card[data-selected] {
+      border-color: #60a5fa;
+    }
+    .choice-card[data-disabled]:not([data-selected]) {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .choice-card[data-correct] {
+      background: #15532e;
+      border-color: var(--green);
+    }
+    .choice-card[data-wrong] {
+      background: #2a2a2a;
+      border-color: var(--grey);
+      color: var(--grey);
+    }
+
+    .choice-index {
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .choice-text { flex-grow: 1; font-size: 1rem; }
+
+    .choice-img {
+      max-width: 80px;
+      max-height: 60px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    /* ---- SCHERMATA TWO STEP ---- */
+    #screen-twostep {
+      justify-content: center;
+      align-items: center;
+      flex-grow: 1;
+    }
+
+    .twostep-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .twostep-box h2 { font-size: 1.3rem; }
+    .twostep-box p { color: var(--muted); font-size: 0.9rem; }
+
+    #twostep-input {
+      width: 100%;
+      padding: 14px;
+      background: var(--bg);
+      border: 2px solid #334;
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 1.8rem;
+      letter-spacing: 10px;
+      text-align: center;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    #twostep-input:focus { border-color: var(--accent); }
+
+    #twostep-result {
+      font-size: 0.95rem;
+      min-height: 22px;
+      font-weight: 600;
+    }
+    #twostep-result.ok { color: var(--green); }
+    #twostep-result.err { color: #f87171; }
+
+    /* ---- SCHERMATA FINE ---- */
+    #screen-end {
+      justify-content: center;
+      align-items: center;
+      flex-grow: 1;
+    }
+
+    .end-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 32px 24px;
+      text-align: center;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .end-box h2 { font-size: 1.5rem; }
+    .end-box p { color: var(--muted); }
+
+    /* ---- BOTTONI ---- */
+    .btn {
+      padding: 14px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 2px solid #334;
+    }
+
+    /* ---- CONNESSIONE PERSA ---- */
+    #conn-lost {
+      display: none;
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #7f1d1d;
+      color: #fca5a5;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      text-align: center;
+      z-index: 999;
+      max-width: 90%;
+    }
+    #conn-lost.visible { display: block; }
+
+    /* ---- RISULTATO PUNTI ---- */
+    #points-result {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 14px;
+      text-align: center;
+      font-size: 1rem;
+      display: none;
+    }
+    #points-result.visible { display: block; }
+    #points-result strong { color: var(--green); font-size: 1.2rem; }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA STATO -->
+  <div id="status-bar">Benvenuto</div>
+
+  <!-- SCHERMATA JOIN -->
+  <section id="screen-join" class="screen active" role="main" aria-label="Accedi alla partita">
+    <div class="join-box">
+      <h1>🎮 Kahoot</h1>
+      <div>
+        <label for="input-pin">PIN della partita</label>
+        <input id="input-pin" type="text" inputmode="numeric" pattern="[0-9]*"
+               placeholder="Es. 123456" autocomplete="off" maxlength="10" />
+      </div>
+      <div>
+        <label for="input-nick">Nickname</label>
+        <input id="input-nick" type="text" placeholder="Il tuo nome" autocomplete="off" maxlength="30" />
+      </div>
+      <p id="join-error" role="alert" aria-live="polite"></p>
+      <button id="btn-join" class="btn btn-primary">Entra</button>
+    </div>
+  </section>
+
+  <!-- SCHERMATA ATTESA -->
+  <section id="screen-wait" class="screen" role="main" aria-label="In attesa">
+    <div class="wait-box">
+      <h2>Sei dentro! 🎉</h2>
+      <p id="wait-nick" style="color: var(--muted); margin-top: 6px;"></p>
+      <p style="margin-top: 12px; color: var(--muted);">In attesa della prima domanda…</p>
+      <div class="spinner" role="status" aria-label="Caricamento"></div>
+    </div>
+  </section>
+
+  <!-- SCHERMATA DOMANDA -->
+  <section id="screen-question" class="screen" role="main" aria-label="Domanda in corso">
+    <div id="question-title" role="heading" aria-level="2"></div>
+    <div id="choices-list" role="list"></div>
+    <div id="points-result" role="status" aria-live="polite"></div>
+  </section>
+
+  <!-- SCHERMATA TWO STEP -->
+  <section id="screen-twostep" class="screen" role="main" aria-label="Verifica in due passaggi">
+    <div class="twostep-box">
+      <h2>🔐 Codice di verifica</h2>
+      <p>Inserisci il codice a 4 cifre mostrato dal quiz.</p>
+      <input id="twostep-input" type="text" inputmode="numeric" pattern="[0-9]*"
+             maxlength="4" placeholder="0000" autocomplete="off" />
+      <p id="twostep-result" role="alert" aria-live="polite"></p>
+      <button id="btn-twostep" class="btn btn-primary">Conferma</button>
+    </div>
+  </section>
+
+  <!-- SCHERMATA FINE -->
+  <section id="screen-end" class="screen" role="main" aria-label="Fine partita">
+    <div class="end-box">
+      <h2 id="end-title">Partita terminata</h2>
+      <p id="end-message"></p>
+      <button id="btn-newgame" class="btn btn-primary">Nuova partita</button>
+    </div>
+  </section>
+
+  <!-- TOAST CONNESSIONE PERSA -->
+  <div id="conn-lost" role="alert" aria-live="assertive">⚠️ Connessione al server persa</div>
+
+  <script>
+    // ============================================================
+    //  COSTANTI E STATO GLOBALE
+    // ============================================================
+    const POLL_MS = 700;
+    const MAX_FAIL = 5;
+
+    const SCREENS = {
+      join:     document.getElementById('screen-join'),
+      wait:     document.getElementById('screen-wait'),
+      question: document.getElementById('screen-question'),
+      twostep:  document.getElementById('screen-twostep'),
+      end:      document.getElementById('screen-end'),
+    };
+
+    const els = {
+      statusBar:     document.getElementById('status-bar'),
+      inputPin:      document.getElementById('input-pin'),
+      inputNick:     document.getElementById('input-nick'),
+      joinError:     document.getElementById('join-error'),
+      btnJoin:       document.getElementById('btn-join'),
+      waitNick:      document.getElementById('wait-nick'),
+      questionTitle: document.getElementById('question-title'),
+      choicesList:   document.getElementById('choices-list'),
+      pointsResult:  document.getElementById('points-result'),
+      twostepInput:  document.getElementById('twostep-input'),
+      twostepResult: document.getElementById('twostep-result'),
+      btnTwostep:    document.getElementById('btn-twostep'),
+      endTitle:      document.getElementById('end-title'),
+      endMessage:    document.getElementById('end-message'),
+      btnNewgame:    document.getElementById('btn-newgame'),
+      connLost:      document.getElementById('conn-lost'),
+    };
+
+    // Stato applicazione
+    let appId = null;         // id sessione ricevuto da /api/join
+    let appNick = '';         // nickname corrente
+    let pollTimer = null;     // setTimeout handle
+    let failCount = 0;        // polling consecutivi falliti
+    let answered = false;     // risposta già inviata per la domanda corrente
+    let lastQuestionIdx = -1; // indice ultima domanda vista
+    let twostepSent = false;  // codice twostep già inviato
+
+    // ============================================================
+    //  UTILITY
+    // ============================================================
+    function showScreen(name) {
+      Object.values(SCREENS).forEach(s => s.classList.remove('active'));
+      SCREENS[name].classList.add('active');
+    }
+
+    function setStatus(text) {
+      els.statusBar.textContent = text;
+    }
+
+    function showConnLost(visible) {
+      els.connLost.classList.toggle('visible', visible);
+    }
+
+    // ============================================================
+    //  SESSION STORAGE – ripristino dopo refresh
+    // ============================================================
+    function saveSession(id, nick) {
+      try {
+        sessionStorage.setItem('kh_id', id);
+        sessionStorage.setItem('kh_nick', nick);
+      } catch (_) {}
+    }
+
+    function clearSession() {
+      try {
+        sessionStorage.removeItem('kh_id');
+        sessionStorage.removeItem('kh_nick');
+      } catch (_) {}
+    }
+
+    function loadSession() {
+      try {
+        const id   = sessionStorage.getItem('kh_id');
+        const nick = sessionStorage.getItem('kh_nick');
+        return (id && nick) ? { id, nick } : null;
+      } catch (_) { return null; }
+    }
+
+    // ============================================================
+    //  API
+    // ============================================================
+    async function apiJoin(pin, nick) {
+      const res = await fetch('/api/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin, nick }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Errore di rete');
+      return data; // { id }
+    }
+
+    async function apiState(id) {
+      const res = await fetch('/api/state?id=' + encodeURIComponent(id));
+      if (!res.ok) throw new Error('Polling fallito: ' + res.status);
+      return res.json();
+    }
+
+    async function apiAnswer(id, choice) {
+      const res = await fetch('/api/answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, choice }),
+      });
+      return res;
+    }
+
+    async function apiTwostep(id, code) {
+      const res = await fetch('/api/twostep', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, code }),
+      });
+      return res;
+    }
+
+    // ============================================================
+    //  JOIN
+    // ============================================================
+    els.btnJoin.addEventListener('click', handleJoin);
+    els.inputPin.addEventListener('keydown', e => { if (e.key === 'Enter') els.inputNick.focus(); });
+    els.inputNick.addEventListener('keydown', e => { if (e.key === 'Enter') handleJoin(); });
+
+    async function handleJoin() {
+      const pin  = els.inputPin.value.trim();
+      const nick = els.inputNick.value.trim();
+
+      els.joinError.textContent = '';
+
+      if (!pin)  { els.joinError.textContent = 'Inserisci il PIN della partita.'; return; }
+      if (!nick) { els.joinError.textContent = 'Inserisci un nickname.'; return; }
+
+      els.btnJoin.disabled = true;
+      els.btnJoin.textContent = 'Entrando…';
+
+      try {
+        const data = await apiJoin(pin, nick);
+        appId   = data.id;
+        appNick = nick;
+        saveSession(appId, appNick);
+        startGame(appId, appNick);
+      } catch (err) {
+        els.joinError.textContent = err.message;
+      } finally {
+        els.btnJoin.disabled = false;
+        els.btnJoin.textContent = 'Entra';
+      }
+    }
+
+    // ============================================================
+    //  AVVIO GIOCO
+    // ============================================================
+    function startGame(id, nick) {
+      appId   = id;
+      appNick = nick;
+      failCount = 0;
+      answered  = false;
+      lastQuestionIdx = -1;
+      twostepSent = false;
+
+      els.waitNick.textContent = 'Sei entrato come: ' + nick;
+      showScreen('wait');
+      setStatus('👤 ' + nick + ' — in attesa…');
+      schedulePoll();
+    }
+
+    // ============================================================
+    //  POLLING
+    // ============================================================
+    function schedulePoll() {
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = setTimeout(doPoll, POLL_MS);
+    }
+
+    async function doPoll() {
+      try {
+        const state = await apiState(appId);
+        failCount = 0;
+        showConnLost(false);
+        handleState(state);
+      } catch (err) {
+        failCount++;
+        if (failCount >= MAX_FAIL) {
+          showConnLost(true);
+          setStatus('⚠️ Connessione persa');
+        }
+        schedulePoll();
+      }
+    }
+
+    // ============================================================
+    //  GESTIONE STATO
+    // ============================================================
+    function handleState(s) {
+      // Errore restituito dall'API (campo error nello stato)
+      if (s.error) {
+        setStatus('❌ Errore: ' + s.error);
+      }
+
+      // --- STATO ENDED ---
+      if (s.state === 'ended') {
+        clearTimeout(pollTimer);
+        clearSession();
+        els.endTitle.textContent = 'Partita terminata 🏁';
+        els.endMessage.textContent = 'Grazie per aver giocato, ' + appNick + '!';
+        showScreen('end');
+        setStatus('🏁 ' + appNick + ' — partita finita');
+        return;
+      }
+
+      // --- STATO ERROR (server) ---
+      if (s.state === 'error') {
+        clearTimeout(pollTimer);
+        clearSession();
+        els.endTitle.textContent = 'Errore di sessione';
+        els.endMessage.textContent = s.error || 'Si è verificato un errore. Riprova.';
+        showScreen('end');
+        setStatus('❌ Errore di sessione');
+        return;
+      }
+
+      // --- TWO STEP ---
+      if (s.twoStep) {
+        showScreen('twostep');
+        setStatus('🔐 ' + appNick + ' — inserisci il codice');
+        schedulePoll();
+        return;
+      }
+
+      // --- DOMANDA ATTIVA ---
+      if (s.question) {
+        const q = s.question;
+
+        // Nuova domanda → reset stato risposta
+        if (q.index !== lastQuestionIdx) {
+          lastQuestionIdx = q.index;
+          answered = false;
+          twostepSent = false;
+          els.pointsResult.classList.remove('visible');
+          els.pointsResult.textContent = '';
+          renderQuestion(q);
+          showScreen('question');
+          setStatus('❓ ' + appNick + ' — domanda ' + (q.index + 1));
+        }
+
+        // Colora le card se il server ha rivelato le risposte corrette
+        if (Array.isArray(s.correct) && s.correct.length > 0) {
+          colorCards(s.correct);
+        }
+
+        // Mostra punti ottenuti
+        if (s.lastResult) {
+          showPoints(s.lastResult);
+        }
+
+        schedulePoll();
+        return;
+      }
+
+      // --- IN ATTESA (nessuna domanda, stato generico) ---
+      showScreen('wait');
+      setStatus('⏳ ' + appNick + ' — in attesa della domanda…');
+
+      // Mostra eventuale risultato dell'ultima domanda nell'attesa
+      if (s.lastResult) {
+        showPoints(s.lastResult);
+      }
+
+      schedulePoll();
+    }
+
+    // ============================================================
+    //  RENDER DOMANDA
+    // ============================================================
+    function renderQuestion(q) {
+      els.questionTitle.textContent = q.title || 'Domanda';
+      els.choicesList.innerHTML = '';
+
+      (q.choices || []).forEach((choice, idx) => {
+        const card = document.createElement('div');
+        card.className = 'choice-card';
+        card.setAttribute('role', 'listitem');
+        card.setAttribute('tabindex', '0');
+        card.dataset.index = idx;
+
+        const indexEl = document.createElement('span');
+        indexEl.className = 'choice-index';
+        indexEl.textContent = String.fromCharCode(65 + idx); // A, B, C, D…
+
+        const textEl = document.createElement('span');
+        textEl.className = 'choice-text';
+        textEl.textContent = choice.text || '';
+
+        card.appendChild(indexEl);
+        card.appendChild(textEl);
+
+        if (choice.image) {
+          const img = document.createElement('img');
+          img.className = 'choice-img';
+          img.src = choice.image;
+          img.alt = '';
+          img.loading = 'lazy';
+          card.appendChild(img);
+        }
+
+        // Click / tap
+        card.addEventListener('click', () => handleAnswer(idx));
+        card.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleAnswer(idx);
+          }
+        });
+
+        els.choicesList.appendChild(card);
+      });
+    }
+
+    // ============================================================
+    //  RISPOSTA
+    // ============================================================
+    async function handleAnswer(choiceIdx) {
+      if (answered) return;
+      answered = true;
+
+      // Marca card selezionata e disabilita le altre
+      const cards = els.choicesList.querySelectorAll('.choice-card');
+      cards.forEach((card, i) => {
+        if (i === choiceIdx) {
+          card.dataset.selected = '';
+        } else {
+          card.dataset.disabled = '';
+        }
+      });
+
+      setStatus('✅ ' + appNick + ' — risposta inviata, in attesa…');
+
+      try {
+        await apiAnswer(appId, choiceIdx);
+      } catch (_) {
+        // Il polling aggiornerà lo stato; non blocchiamo l'utente
+      }
+    }
+
+    // ============================================================
+    //  COLORAZIONE CARD CORRETTE / SBAGLIATE
+    // ============================================================
+    function colorCards(correctIndices) {
+      const correctSet = new Set(correctIndices);
+      const cards = els.choicesList.querySelectorAll('.choice-card');
+      cards.forEach((card, i) => {
+        if (correctSet.has(i)) {
+          card.dataset.correct = '';
+          delete card.dataset.wrong;
+        } else {
+          card.dataset.wrong = '';
+          delete card.dataset.correct;
+        }
+        // Disabilita tutto dopo il reveal
+        card.dataset.disabled = '';
+      });
+    }
+
+    // ============================================================
+    //  MOSTRA PUNTI
+    // ============================================================
+    function showPoints(result) {
+      if (!result) return;
+      if (result.correct) {
+        els.pointsResult.innerHTML = '🎯 Corretto! <strong>+' + (result.points || 0) + ' punti</strong>';
+        setStatus('✅ ' + appNick + ' — +' + (result.points || 0) + ' pt');
+      } else {
+        els.pointsResult.innerHTML = '❌ Risposta sbagliata — <strong>0 punti</strong>';
+        setStatus('❌ ' + appNick + ' — 0 pt');
+      }
+      els.pointsResult.classList.add('visible');
+    }
+
+    // ============================================================
+    //  TWO STEP
+    // ============================================================
+    els.btnTwostep.addEventListener('click', handleTwostep);
+    els.twostepInput.addEventListener('keydown', e => { if (e.key === 'Enter') handleTwostep(); });
+
+    // Limita a sole cifre
+    els.twostepInput.addEventListener('input', () => {
+      els.twostepInput.value = els.twostepInput.value.replace(/\D/g, '').slice(0, 4);
+    });
+
+    async function handleTwostep() {
+      const code = els.twostepInput.value.trim();
+      if (code.length !== 4) {
+        els.twostepResult.textContent = 'Il codice deve essere di 4 cifre.';
+        els.twostepResult.className = 'err';
+        return;
+      }
+      if (twostepSent) return;
+
+      els.btnTwostep.disabled = true;
+      els.twostepResult.textContent = '';
+
+      try {
+        const res = await apiTwostep(appId, code);
+        if (res.ok) {
+          els.twostepResult.textContent = '✓ Codice accettato';
+          els.twostepResult.className = 'ok';
+          twostepSent = true;
+        } else {
+          const data = await res.json().catch(() => ({}));
+          els.twostepResult.textContent = '✗ ' + (data.error || 'Codice non valido');
+          els.twostepResult.className = 'err';
+          els.btnTwostep.disabled = false;
+        }
+      } catch (_) {
+        els.twostepResult.textContent = '✗ Errore di rete, riprova.';
+        els.twostepResult.className = 'err';
+        els.btnTwostep.disabled = false;
+      }
+    }
+
+    // ============================================================
+    //  NUOVA PARTITA
+    // ============================================================
+    els.btnNewgame.addEventListener('click', resetToJoin);
+
+    function resetToJoin() {
+      clearTimeout(pollTimer);
+      clearSession();
+      appId = null;
+      appNick = '';
+      failCount = 0;
+      answered = false;
+      lastQuestionIdx = -1;
+      twostepSent = false;
+
+      els.inputPin.value = '';
+      els.inputNick.value = '';
+      els.joinError.textContent = '';
+      els.twostepInput.value = '';
+      els.twostepResult.textContent = '';
+      els.twostepResult.className = '';
+      els.btnTwostep.disabled = false;
+      els.choicesList.innerHTML = '';
+      els.questionTitle.textContent = '';
+      els.pointsResult.classList.remove('visible');
+      showConnLost(false);
+
+      showScreen('join');
+      setStatus('Benvenuto');
+    }
+
+    // ============================================================
+    //  BOOT: controlla session storage
+    // ============================================================
+    (function boot() {
+      const saved = loadSession();
+      if (saved) {
+        startGame(saved.id, saved.nick);
+      } else {
+        showScreen('join');
+        setStatus('Benvenuto');
+      }
+    })();
+  </script>
+</body>
+</html>

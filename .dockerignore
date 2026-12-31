@@ -1,0 +1,8 @@
+node_modules
+.git
+.orbit
+test
+*.md
+*.log
+.env
+typesout.txt
